@@ -91,10 +91,11 @@ export const createLink = async (req: Request, res: Response) => {
     // 🔥 YANG DIPAKAI UNTUK URL
     const finalCode = custom_alias ?? shortCode;
 
-    const shortUrl = `/r/${finalCode}`;
+    const shortUrl = `${finalCode}`;
+    const Url = `${process.env.QR_QODE}${finalCode}`;
 
     // 🔥 QR (tetap boleh dipakai, tapi tidak disimpan ke DB)
-    const qrBuffer = await QRCode.toBuffer(shortUrl, {
+    const qrBuffer = await QRCode.toBuffer(Url, {
       width: 300,
       margin: 2,
     });
@@ -108,8 +109,8 @@ export const createLink = async (req: Request, res: Response) => {
         id: randomUUID(),
         user_id: user.id,
         original_url,
-        short_code: shortCode, // 🔥 selalu random
-        custom_alias: custom_alias ?? null, // 🔥 optional
+        short_code: shortCode,
+        custom_alias: custom_alias ?? null,
         title: title ?? null,
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
@@ -629,21 +630,21 @@ export const updateLink = async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
 
-    const { originalUrl, customAlias, title, is_active } = req.body;
+    const { original_url, custom_alias, title, is_active } = req.body;
 
     const user = (req as any).user;
 
     const supabase = getSupabaseAdmin();
 
     // 🔥 VALIDASI URL
-    if (originalUrl && !isValidUrl(originalUrl)) {
+    if (original_url && !isValidUrl(original_url)) {
       return res.status(400).json({
         error: "URL tidak valid",
       });
     }
 
     // 🔥 VALIDASI ALIAS
-    if (customAlias && !isValidAlias(customAlias)) {
+    if (custom_alias && !isValidAlias(custom_alias)) {
       return res.status(400).json({
         error: "Alias tidak valid",
       });
@@ -664,11 +665,11 @@ export const updateLink = async (req: Request, res: Response) => {
     }
 
     // 🔥 VALIDASI CUSTOM ALIAS UNIQUE
-    if (customAlias) {
+    if (custom_alias) {
       const { data: aliasExist } = await supabase
         .from("links")
         .select("id")
-        .eq("custom_alias", customAlias)
+        .eq("custom_alias", custom_alias)
         .neq("id", id) // 🔥 exclude current link
         .maybeSingle();
 
@@ -680,12 +681,13 @@ export const updateLink = async (req: Request, res: Response) => {
     }
 
     // 🔥 FINAL CODE
-    const finalCode = customAlias ?? existingLink.short_code;
+    const finalCode = custom_alias ?? existingLink.short_code;
 
     const shortUrl = `/r/${finalCode}`;
+    const Url = `${process.env.QR_QODE}${finalCode}`;
 
     // 🔥 GENERATE QR BARU
-    const qrBuffer = await QRCode.toBuffer(shortUrl, {
+    const qrBuffer = await QRCode.toBuffer(Url, {
       width: 300,
       margin: 2,
     });
@@ -696,9 +698,9 @@ export const updateLink = async (req: Request, res: Response) => {
     const { data: updatedLink, error: updateError } = await supabase
       .from("links")
       .update({
-        original_url: originalUrl ?? existingLink.original_url,
+        original_url: original_url ?? existingLink.original_url,
 
-        custom_alias: customAlias ?? existingLink.custom_alias,
+        custom_alias: custom_alias ?? existingLink.custom_alias,
 
         title: title ?? existingLink.title,
 

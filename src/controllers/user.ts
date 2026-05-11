@@ -85,17 +85,11 @@ export const login = async (req: Request, res: Response) => {
   try {
     let { email, password } = req.body;
 
-    // 🔹 Normalisasi
-    // username = username?.toLowerCase().trim();
-
     if (!email || !password) {
       return res.status(400).json({
         error: "username dan password wajib diisi",
       });
     }
-
-    // 🔥 convert ke email dummy
-    // const email = `${username}@app.local`;
 
     const { data, error } = await getSupabaseAdmin().auth.signInWithPassword({
       email,
@@ -128,9 +122,33 @@ export const login = async (req: Request, res: Response) => {
 };
 
 // ================= LOGOUT =================
-export const logout = async (_req: Request, res: Response) => {
-  // 🔥 Sebenarnya logout cukup di frontend
-  return res.json({
-    message: "Logout berhasil (hapus token di client)",
-  });
+export const logout = async (req: Request, res: Response) => {
+  try {
+    const authHeader = req.headers.authorization;
+
+    if (!authHeader?.startsWith("Bearer ")) {
+      return res.status(401).json({
+        error: "Token tidak ditemukan",
+      });
+    }
+
+    const token = authHeader.split(" ")[1];
+
+    const { error } = await getSupabaseAdmin().auth.admin.signOut(token);
+
+    if (error) {
+      throw error;
+    }
+
+    return res.json({
+      success: true,
+      message: "Logout berhasil",
+    });
+  } catch (err) {
+    console.error("🔥 LOGOUT ERROR:", err);
+
+    return res.status(500).json({
+      error: err instanceof Error ? err.message : "Terjadi kesalahan",
+    });
+  }
 };
